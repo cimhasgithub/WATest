@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Jump Tracker</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Outfit:wght@300;600&display=swap');
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Outfit', sans-serif;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #0f0c29 0%, #302b63 50%, #24243e 100%);
+            color: white;
+            overflow: hidden;
+            position: relative;
+        }
+        
+        .noise {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+            pointer-events: none;
+            z-index: 1;
+        }
+        
+        .container {
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 2rem;
+            position: relative;
+            z-index: 2;
+        }
+        
+        h1 {
+            font-family: 'Bebas Neue', sans-serif;
+            font-size: 3.5rem;
+            letter-spacing: 0.15em;
+            text-transform: uppercase;
+            background: linear-gradient(90deg, #f093fb, #f5576c, #ffd89b);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 0.5rem;
+            text-shadow: 0 0 40px rgba(240, 147, 251, 0.3);
+        }
+        
+        .subtitle {
+            font-weight: 300;
+            color: rgba(255,255,255,0.6);
+            margin-bottom: 3rem;
+            letter-spacing: 0.1em;
+        }
+        
+        .jump-counter {
+            position: relative;
+            width: 200px;
+            height: 200px;
+            margin-bottom: 2rem;
+        }
+        
+        .counter-ring {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            background: conic-gradient(from 0deg, #f093fb 0%, #f5576c 33%, #ffd89b 66%, #f093fb 100%);
+            animation: spin 8s linear infinite;
+            opacity: 0.3;
+        }
+        
+        .counter-ring::before {
+            content: '';
+            position: absolute;
+            top: 8px;
+            left: 8px;
+            right: 8px;
+            bottom: 8px;
+            background: linear-gradient(135deg, #0f0c29, #302b63);
+            border-radius: 50%;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        .counter-inner {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            z-index: 1;
+        }
+        
+        .count {
+            font-family: 'Bebas Neue', sans-serif;
+            font-size: 5rem;
+            line-height: 1;
+            background: linear-gradient(180deg, #fff, rgba(255,255,255,0.7));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        .count-label {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.2em;
+            color: rgba(255,255,255,0.5);
+        }
+        
+        .total-jumps {
+            font-weight: 300;
+            color: rgba(255,255,255,0.6);
+            margin-bottom: 3rem;
+        }
+        
+        .total-jumps span {
+            font-weight: 600;
+            color: #ffd89b;
+        }
+        
+        .start-btn {
+            padding: 1rem 3rem;
+            font-family: 'Outfit', sans-serif;
+            font-size: 1.1rem;
+            font-weight: 600;
+            letter-spacing: 0.15em;
+            text-transform: uppercase;
+            border: none;
+            border-radius: 50px;
+            background: linear-gradient(135deg, #f093fb, #f5576c);
+            color: white;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 10px 40px rgba(245, 87, 108, 0.4);
+        }
+        
+        .start-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 15px 50px rgba(245, 87, 108, 0.5);
+        }
+        
+        .start-btn:active {
+            transform: translateY(0);
+        }
+        
+        .start-btn.active {
+            background: linear-gradient(135deg, #11998e, #38ef7d);
+            box-shadow: 0 10px 40px rgba(56, 239, 125, 0.4);
+        }
+        
+        .status {
+            margin-top: 2rem;
+            padding: 0.75rem 1.5rem;
+            background: rgba(255,255,255,0.1);
+            border-radius: 30px;
+            font-size: 0.85rem;
+            color: rgba(255,255,255,0.7);
+            backdrop-filter: blur(10px);
+        }
+        
+        .status.celebrating {
+            background: rgba(56, 239, 125, 0.2);
+            color: #38ef7d;
+            animation: pulse 0.5s ease infinite alternate;
+        }
+        
+        @keyframes pulse {
+            to { transform: scale(1.05); }
+        }
+        
+        .jump-indicator {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-family: 'Bebas Neue', sans-serif;
+            font-size: 8rem;
+            color: rgba(255, 216, 155, 0.9);
+            pointer-events: none;
+            opacity: 0;
+            z-index: 100;
+            text-shadow: 0 0 60px rgba(255, 216, 155, 0.8);
+        }
+        
+        .jump-indicator.show {
+            animation: jumpPop 0.6s ease-out;
+        }
+        
+        @keyframes jumpPop {
+            0% {
+                opacity: 0;
+                transform: translate(-50%, -50%) scale(0.5);
+            }
+            30% {
+                opacity: 1;
+                transform: translate(-50%, -50%) scale(1.2);
+            }
+            100% {
+                opacity: 0;
+                transform: translate(-50%, -50%) scale(1.5) translateY(-50px);
+            }
+        }
+        
+        .celebration {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 50;
+        }
+        
+        .confetti {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            border-radius: 2px;
+            opacity: 0;
+        }
+        
+        .instructions {
+            position: fixed;
+            bottom: 2rem;
+            left: 50%;
+            transform: translateX(-50%);
+            text-align: center;
+            font-size: 0.8rem;
+            color: rgba(255,255,255,0.4);
+            max-width: 280px;
+            line-height: 1.6;
+        }
+        
+        .wake-lock-status {
+            margin-top: 1rem;
+            font-size: 0.75rem;
+            padding: 0.5rem 1rem;
+            background: rgba(255,255,255,0.05);
+            border-radius: 20px;
+            color: rgba(255,255,255,0.5);
+        }
+        
+        .wake-lock-status.active {
+            background: rgba(56, 239, 125, 0.15);
+            color: #38ef7d;
+        }
+    </style>
+</head>
+<body>
+    <div class="noise"></div>
+    
+    <div class="container">
+        <h1>Jump Tracker</h1>
+        <p class="subtitle">Jump 3 times to celebrate!</p>
+        
+        <div class="jump-counter">
+            <div class="counter-ring"></div>
+            <div class="counter-inner">
+                <div class="count" id="currentCount">0</div>
+                <div class="count-label">of 3 jumps</div>
+            </div>
+        </div>
+        
+        <p class="total-jumps">Total jumps: <span id="totalJumps">0</span></p>
+        
+        <button class="start-btn" id="startBtn">Start Tracking</button>
+        
+        <div class="status" id="status">Tap to begin</div>
+        
+        <div class="wake-lock-status" id="wakeLockStatus">
+            Screen lock: Not active
+        </div>
+    </div>
+    
+    <div class="jump-indicator" id="jumpIndicator">JUMP!</div>
+    
+    <div class="celebration" id="celebration"></div>
+    
+    <p class="instructions">
+        Keep your phone in your pocket or hand. Jump vertically 3 times to hear encouragement and a trumpet fanfare!
+    </p>
+
+    <script>
+        // Audio Context for trumpet sound
+        let audioContext = null;
+        
+        function initAudio() {
+            if (!audioContext) {
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioContext.state === 'suspended') {
+                audioContext.resume();
+            }
+        }
+        
+        function playTrumpetFanfare() {
+            initAudio();
+            
+            const notes = [
+                { freq: 523.25, start: 0, duration: 0.15 },      // C5
+                { freq: 659.25, start: 0.15, duration: 0.15 },   // E5
+                { freq: 783.99, start: 0.30, duration: 0.15 },   // G5
+                { freq: 1046.50, start: 0.45, duration: 0.4 },   // C6 (longer)
+                { freq: 783.99, start: 0.9, duration: 0.1 },     // G5
+                { freq: 1046.50, start: 1.0, duration: 0.5 },    // C6 (finale)
+            ];
+            
+            notes.forEach(note => {
+                playTrumpetNote(note.freq, note.start, note.duration);
+            });
+        }
+        
+        function playTrumpetNote(frequency, startTime, duration) {
+            const currentTime = audioContext.currentTime + startTime;
+            
+            // Multiple oscillators for brass-like timbre
+            const oscillators = [];
+            const gains = [];
+            
+            // Fundamental
+            const osc1 = audioContext.createOscillator();
+            osc1.type = 'sawtooth';
+            osc1.frequency.setValueAtTime(frequency, currentTime);
+            oscillators.push(osc1);
+            
+            // Harmonics
+            const osc2 = audioContext.createOscillator();
+            osc2.type = 'square';
+            osc2.frequency.setValueAtTime(frequency * 2, currentTime);
+            oscillators.push(osc2);
+            
+            const osc3 = audioContext.createOscillator();
+            osc3.type = 'triangle';
+            osc3.frequency.setValueAtTime(frequency * 3, currentTime);
+            oscillators.push(osc3);
+            
+            // Create gain nodes
+            const masterGain = audioContext.createGain();
+            masterGain.connect(audioContext.destination);
+            
+            oscillators.forEach((osc, i) => {
+                const gain = audioContext.createGain();
+                const volume = [0.4, 0.15, 0.08][i];
+                gain.gain.setValueAtTime(0, currentTime);
+                gain.gain.linearRampToValueAtTime(volume, currentTime + 0.02);
+                gain.gain.setValueAtTime(volume, currentTime + duration - 0.05);
+                gain.gain.linearRampToValueAtTime(0, currentTime + duration);
+                
+                osc.connect(gain);
+                gain.connect(masterGain);
+                
+                osc.start(currentTime);
+                osc.stop(currentTime + duration);
+            });
+        }
+        
+        function speak(text) {
+            if ('speechSynthesis' in window) {
+                // Cancel any ongoing speech
+                speechSynthesis.cancel();
+                
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.rate = 1.1;
+                utterance.pitch = 1.1;
+                utterance.volume = 1;
+                
+                // Try to get an English voice
+                const voices = speechSynthesis.getVoices();
+                const englishVoice = voices.find(v => v.lang.startsWith('en'));
+                if (englishVoice) {
+                    utterance.voice = englishVoice;
+                }
+                
+                speechSynthesis.speak(utterance);
+            }
+        }
+        
+        // Preload voices
+        if ('speechSynthesis' in window) {
+            speechSynthesis.getVoices();
+            speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices();
+        }
+        
+        // Jump detection
+        let isTracking = false;
+        let jumpCount = 0;
+        let totalJumps = 0;
+        let lastAcceleration = 0;
+        let jumpThreshold = 15; // Adjust based on sensitivity needed
+        let cooldown = false;
+        let inAir = false;
+        
+        const currentCountEl = document.getElementById('currentCount');
+        const totalJumpsEl = document.getElementById('totalJumps');
+        const startBtn = document.getElementById('startBtn');
+        const statusEl = document.getElementById('status');
+        const jumpIndicator = document.getElementById('jumpIndicator');
+        const celebration = document.getElementById('celebration');
+        const wakeLockStatusEl = document.getElementById('wakeLockStatus');
+        
+        // Encouragement phrases
+        const encouragements = [
+            "Amazing! Keep jumping! 3 more!",
+            "Fantastic jumps! Now do 3 more!",
+            "You're on fire! Jump 3 more times!",
+            "Incredible! Let's see 3 more jumps!",
+            "Wow! Keep that energy! 3 more!",
+        ];
+        
+        function getRandomEncouragement() {
+            return encouragements[Math.floor(Math.random() * encouragements.length)];
+        }
+        
+        function showJumpIndicator() {
+            jumpIndicator.classList.remove('show');
+            void jumpIndicator.offsetWidth; // Trigger reflow
+            jumpIndicator.classList.add('show');
+        }
+        
+        function createConfetti() {
+            const colors = ['#f093fb', '#f5576c', '#ffd89b', '#38ef7d', '#11998e'];
+            
+            for (let i = 0; i < 50; i++) {
+                const confetti = document.createElement('div');
+                confetti.className = 'confetti';
+                confetti.style.left = Math.random() * 100 + '%';
+                confetti.style.top = '-10px';
+                confetti.style.background = colors[Math.floor(Math.random() * colors.length)];
+                confetti.style.transform = `rotate(${Math.random() * 360}deg)`;
+                celebration.appendChild(confetti);
+                
+                const animation = confetti.animate([
+                    { 
+                        opacity: 1, 
+                        top: '-10px',
+                        transform: `rotate(0deg) translateX(0)`
+                    },
+                    { 
+                        opacity: 0, 
+                        top: '100%',
+                        transform: `rotate(${Math.random() * 720}deg) translateX(${(Math.random() - 0.5) * 200}px)`
+                    }
+                ], {
+                    duration: 2000 + Math.random() * 1000,
+                    easing: 'cubic-bezier(0.25, 0.46, 0.45, 0.94)'
+                });
+                
+                animation.onfinish = () => confetti.remove();
+            }
+        }
+        
+        function celebrate() {
+            statusEl.textContent = '🎉 Celebration time!';
+            statusEl.classList.add('celebrating');
+            
+            createConfetti();
+            playTrumpetFanfare();
+            
+            setTimeout(() => {
+                speak(getRandomEncouragement());
+            }, 1500);
+            
+            setTimeout(() => {
+                statusEl.classList.remove('celebrating');
+                statusEl.textContent = 'Keep jumping!';
+            }, 4000);
+        }
+        
+        function handleMotion(event) {
+            if (!isTracking) return;
+            
+            const acc = event.accelerationIncludingGravity;
+            if (!acc || acc.y === null) return;
+            
+            // Calculate total acceleration magnitude
+            const totalAcc = Math.sqrt(
+                (acc.x || 0) ** 2 + 
+                (acc.y || 0) ** 2 + 
+                (acc.z || 0) ** 2
+            );
+            
+            // Detect jump: sudden increase then decrease in acceleration
+            const delta = totalAcc - lastAcceleration;
+            
+            if (!cooldown && delta > jumpThreshold && !inAir) {
+                inAir = true;
+            }
+            
+            if (inAir && delta < -jumpThreshold * 0.5) {
+                // Landing detected
+                inAir = false;
+                cooldown = true;
+                
+                jumpCount++;
+                totalJumps++;
+                
+                currentCountEl.textContent = jumpCount;
+                totalJumpsEl.textContent = totalJumps;
+                
+                showJumpIndicator();
+                
+                if (jumpCount >= 3) {
+                    celebrate();
+                    jumpCount = 0;
+                    currentCountEl.textContent = '0';
+                }
+                
+                statusEl.textContent = `Detected jump! (${jumpCount}/3)`;
+                
+                setTimeout(() => {
+                    cooldown = false;
+                }, 500);
+            }
+            
+            lastAcceleration = totalAcc;
+        }
+        
+        // Wake Lock API for keeping screen on
+        let wakeLock = null;
+        
+        async function requestWakeLock() {
+            if ('wakeLock' in navigator) {
+                try {
+                    wakeLock = await navigator.wakeLock.request('screen');
+                    wakeLockStatusEl.textContent = 'Screen lock: Active ✓';
+                    wakeLockStatusEl.classList.add('active');
+                    
+                    wakeLock.addEventListener('release', () => {
+                        wakeLockStatusEl.textContent = 'Screen lock: Released';
+                        wakeLockStatusEl.classList.remove('active');
+                    });
+                } catch (err) {
+                    console.log('Wake Lock error:', err);
+                    wakeLockStatusEl.textContent = 'Screen lock: Not supported';
+                }
+            } else {
+                wakeLockStatusEl.textContent = 'Screen lock: Not supported';
+            }
+        }
+        
+        async function releaseWakeLock() {
+            if (wakeLock) {
+                await wakeLock.release();
+                wakeLock = null;
+            }
+        }
+        
+        // Re-acquire wake lock when page becomes visible again
+        document.addEventListener('visibilitychange', async () => {
+            if (document.visibilityState === 'visible' && isTracking) {
+                await requestWakeLock();
+            }
+        });
+        
+        // Request permission and start tracking
+        async function startTracking() {
+            initAudio();
+            
+            // Request DeviceMotion permission (required on iOS 13+)
+            if (typeof DeviceMotionEvent !== 'undefined' && 
+                typeof DeviceMotionEvent.requestPermission === 'function') {
+                try {
+                    const permission = await DeviceMotionEvent.requestPermission();
+                    if (permission !== 'granted') {
+                        statusEl.textContent = 'Motion permission denied';
+                        return;
+                    }
+                } catch (err) {
+                    console.error('Permission error:', err);
+                }
+            }
+            
+            if (!isTracking) {
+                isTracking = true;
+                window.addEventListener('devicemotion', handleMotion);
+                startBtn.textContent = 'Stop Tracking';
+                startBtn.classList.add('active');
+                statusEl.textContent = 'Tracking active - start jumping!';
+                
+                await requestWakeLock();
+            } else {
+                isTracking = false;
+                window.removeEventListener('devicemotion', handleMotion);
+                startBtn.textContent = 'Start Tracking';
+                startBtn.classList.remove('active');
+                statusEl.textContent = 'Tracking stopped';
+                jumpCount = 0;
+                currentCountEl.textContent = '0';
+                
+                await releaseWakeLock();
+            }
+        }
+        
+        startBtn.addEventListener('click', startTracking);
+        
+        // Test mode for desktop (click to simulate jump)
+        if (!('DeviceMotionEvent' in window)) {
+            statusEl.textContent = 'Motion not supported - click to simulate jumps';
+            document.addEventListener('click', (e) => {
+                if (e.target !== startBtn && isTracking) {
+                    jumpCount++;
+                    totalJumps++;
+                    currentCountEl.textContent = jumpCount;
+                    totalJumpsEl.textContent = totalJumps;
+                    showJumpIndicator();
+                    
+                    if (jumpCount >= 3) {
+                        celebrate();
+                        jumpCount = 0;
+                        currentCountEl.textContent = '0';
+                    }
+                }
+            });
+        }
+        
+        // Register service worker for background operation
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('sw.js').catch(err => {
+                console.log('SW registration failed:', err);
+            });
+        }
+    </script>
+</body>
+</html>
